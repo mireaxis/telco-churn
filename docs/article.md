@@ -48,7 +48,7 @@ L'exploration confirme ensuite une intuition forte : le type de contrat compte �
 
 Beaucoup de projets comparent leur modèle au hasard. C'est trop facile. Mme Gagnon n'appelle pas des clients au hasard : sans modèle, elle appellerait des clients **au contrat mensuel**, puisqu'ils partent quinze fois plus que ceux sous contrat de 2 ans.
 
-Ma référence est donc : **200 clients tirés au hasard parmi les contrats mensuels.**
+Ma première référence est donc : **200 clients tirés au hasard parmi les contrats mensuels.** (Spoiler : elle était encore trop facile. J'y reviens plus bas.)
 
 J'ai découpé les données en trois jeux stratifiés : entraînement (60 %), validation (20 %) et test (20 %, soit 1 409 clients, dont 374 partants). Le test est resté **fermé** jusqu'à la toute fin.
 
@@ -90,7 +90,29 @@ Un chiffre seul ne suffit pas : avec 1 409 clients, une partie du résultat peut
 
 Le piège ici : avec remise, un même client peut apparaître deux fois, avec le même index. Sans `reset_index(drop=True)`, la sélection des 200 compte des lignes en trop.
 
-Résultat : l'intervalle de confiance à 95 % du lift est **[1,55 ; 1,83]**. Même la borne basse dépasse largement l'objectif de 1,2. Concrètement, pour le même effort de 200 appels, le modèle trouve **environ 60 partants de plus** que la méthode actuelle.
+Résultat : l'intervalle de confiance à 95 % du lift est **[1,55 ; 1,83]**. Même la borne basse dépasse largement l'objectif de 1,2. Pour le même effort de 200 appels, le modèle trouve **environ 60 partants de plus** que des appels au hasard parmi les contrats mensuels.
+
+## Ma référence était trop facile
+
+C'est ici que j'aurais pu m'arrêter, fier de mon 1,70. Une relecture m'a posé la bonne question : **est-ce que quelqu'un, dans l'équipe de Mme Gagnon, appellerait vraiment des contrats mensuels au hasard ?** Non. Un analyste sans modèle trierait les contrats mensuels par ancienneté et appellerait les plus récents, car ce sont eux qui partent le plus. C'est un simple `ORDER BY tenure`.
+
+J'ai donc mesuré des règles sans ML sur le même test, puis sur 30 autres découpages du jeu de données :
+
+| Référence sans ML | Partants sur 200 (test) | Lift du modèle (test) | Lift moyen (30 découpages) |
+|---|---|---|---|
+| Mensuels, au hasard | 85 | 1,70 | 1,67 |
+| Mensuels, ancienneté croissante | 124 | **1,17** | 1,23 |
+| Mensuels + fibre, ancienneté croissante | 135 | 1,07 | 1,03 |
+| Le modèle | 145 | — | — |
+
+Ce tableau change la conclusion :
+
+- face à la règle d'ancienneté, le modèle gagne **sur les 30 découpages**, mais avec environ 20 partants de plus, et non 60. Sur mon test, le lift est de **1,17 : sous mon propre critère de 1,2** ;
+- face à la règle « mensuels + fibre + ancienneté », l'écart est minime (le modèle gagne 23 fois sur 30). Je l'ai construite en connaissant déjà les résultats, ce qui la favorise un peu, mais trois colonnes et un tri font presque aussi bien que le modèle.
+
+La leçon est la plus importante du projet : **le chiffre d'un modèle ne vaut que ce que vaut sa référence**. Une référence trop faible ne trompe pas seulement le lecteur : elle m'avait trompé moi aussi. Le cadrage disait « ce que l'équipe ferait sans modèle » ; j'aurais dû demander à l'équipe ce qu'elle fait vraiment, au lieu de le supposer.
+
+Le modèle garde des avantages réels : une probabilité par client (utile pour décider du nombre d'appels, plus bas), un score à la demande quand un agent ouvre une fiche, et un réentraînement automatique si les comportements changent. Mais pour la liste des 200, honnêtement, **une règle métier bien choisie capture l'essentiel du gain**.
 
 ## Combien d'appels valent vraiment la peine ?
 
@@ -182,12 +204,13 @@ Cette partie n'apparaît jamais dans les tutoriels, et c'est pourtant là que j'
 
 Le projet fonctionne de bout en bout, mais il reste des étapes pour qu'il soit vraiment exploitable :
 
-- une **barrière de qualité** dans la CI : si le lift du nouveau modèle tombe sous 1,2, rien n'est construit ni déployé ;
+- une **barrière de qualité** dans la CI, mesurée contre la référence par ancienneté et non plus contre le hasard : si le modèle ne la bat pas, rien n'est construit ni déployé ;
+- une **référence validée avec l'équipe** : lui demander comment elle choisit ses appels aujourd'hui ;
 - un **déploiement automatique** par la CI, avec un compte Kubernetes limité à ce seul Deployment, et une version créée **uniquement à la fin**, quand tout a réussi ;
 - des **métriques applicatives** dans Prometheus et un **test de charge** ;
 - une **surveillance de la dérive** des données d'entrée.
 
-Si je ne devais retenir qu'une leçon : **partir de la décision, pas du modèle**. La question « quels 200 clients appeler ? » a guidé chaque choix, du nettoyage d'une colonne jusqu'à l'endpoint `/liste`. Le modèle final est une simple régression logistique. Ce qui fait la valeur du projet, c'est tout ce qu'il y a autour.
+Si je ne devais retenir que deux leçons : **partir de la décision, pas du modèle**, et **se mesurer à la meilleure règle simple, pas à la plus faible**. La question « quels 200 clients appeler ? » a guidé chaque choix, du nettoyage d'une colonne jusqu'à l'endpoint `/liste`. Le modèle final est une simple régression logistique. Ce qui fait la valeur du projet, c'est tout ce qu'il y a autour.
 
 ---
 
