@@ -96,23 +96,25 @@ Résultat : l'intervalle de confiance à 95 % du lift est **[1,55 ; 1,83]**. Mê
 
 C'est ici que j'aurais pu m'arrêter, fier de mon 1,70. Une relecture m'a posé la bonne question : **est-ce que quelqu'un, dans l'équipe de Mme Gagnon, appellerait vraiment des contrats mensuels au hasard ?** Non. Un analyste sans modèle trierait les contrats mensuels par ancienneté et appellerait les plus récents, car ce sont eux qui partent le plus. C'est un simple `ORDER BY tenure`.
 
-J'ai donc mesuré des règles sans ML sur le même test, puis sur 30 autres découpages du jeu de données :
+J'ai donc mesuré des règles sans ML sur le même test, avec un bootstrap **apparié** (le modèle et la règle mesurés sur les mêmes clients à chaque tirage), puis sur 30 découpages différents du jeu de données, avec un modèle réentraîné à chaque fois :
 
-| Référence sans ML | Partants sur 200 (test) | Lift du modèle (test) | Lift moyen (30 découpages) |
-|---|---|---|---|
-| Mensuels, au hasard | 85 | 1,70 | 1,67 |
-| Mensuels, ancienneté croissante | 124 | **1,17** | 1,23 |
-| Mensuels + fibre, ancienneté croissante | 135 | 1,07 | 1,03 |
-| Le modèle | 145 | — | — |
+| Référence sans ML | Partants sur 200 (test) | Lift du modèle (test) | IC 95 % | Lift moyen (30 découpages) | Le modèle gagne |
+|---|---|---|---|---|---|
+| Mensuels, au hasard | 85 | 1,70 | [1,55 ; 1,83] | 1,67 | 30 / 30 |
+| Mensuels, ancienneté croissante | 125 | **1,16** | [1,03 ; 1,29] | 1,23 | 30 / 30 |
+| Mensuels + fibre, ancienneté croissante | 134 | 1,08 | **[1,00 ; 1,16]** | 1,03 | 25 / 30 |
+| Le modèle | 145 | — | — | — | — |
+
+Un détail technique a compté : une règle comme « contrats mensuels » donne le même score à environ 1 000 clients. Lesquels entrent dans les 200 ? `nlargest` les départage selon l'ordre des lignes, donc le résultat change si on trie le fichier autrement. J'ai remplacé ce tirage par une **moyenne exacte** : les clients au-dessus du seuil entrent tous, et les places restantes sont partagées entre les ex aequo au prorata de leur taux de départ.
 
 Ce tableau change la conclusion :
 
-- face à la règle d'ancienneté, le modèle gagne **sur les 30 découpages**, mais avec environ 20 partants de plus, et non 60. Sur mon test, le lift est de **1,17 : sous mon propre critère de 1,2** ;
-- face à la règle « mensuels + fibre + ancienneté », l'écart est minime (le modèle gagne 23 fois sur 30). Je l'ai construite en connaissant déjà les résultats, ce qui la favorise un peu, mais trois colonnes et un tri font presque aussi bien que le modèle.
+- face à la règle d'ancienneté, le modèle gagne **sur les 30 découpages**, mais avec environ 20 partants de plus, et non 60. Sur mon test, le lift est de **1,16 : sous mon propre critère de 1,2** ;
+- face à la règle « mensuels + fibre + ancienneté », l'écart est minime : **4 partants de plus en moyenne**, le modèle perd 5 découpages sur 30, et l'intervalle de confiance touche 1,0. Avec mes hypothèses (150 $ par partant trouvé, voir plus bas), cela vaut environ **600 $ par campagne**. Je l'ai construite en connaissant déjà les résultats, ce qui la favorise un peu, mais trois colonnes et un tri font presque aussi bien que le modèle.
 
 La leçon est la plus importante du projet : **le chiffre d'un modèle ne vaut que ce que vaut sa référence**. Une référence trop faible ne trompe pas seulement le lecteur : elle m'avait trompé moi aussi. Le cadrage disait « ce que l'équipe ferait sans modèle » ; j'aurais dû demander à l'équipe ce qu'elle fait vraiment, au lieu de le supposer.
 
-Le modèle garde des avantages réels : une probabilité par client (utile pour décider du nombre d'appels, plus bas), un score à la demande quand un agent ouvre une fiche, et un réentraînement automatique si les comportements changent. Mais pour la liste des 200, honnêtement, **une règle métier bien choisie capture l'essentiel du gain**.
+Le modèle garde des avantages réels : une probabilité par client (utile pour décider du nombre d'appels, plus bas), un score à la demande quand un agent ouvre une fiche, et un réentraînement automatique si les comportements changent. Mais pour la liste des 200, honnêtement, **une règle métier bien choisie capture l'essentiel du gain**. Ma recommandation à Mme Gagnon serait donc : déployer la règle tout de suite, puisqu'elle ne coûte rien à maintenir, et ne garder le modèle que si ces quelque 600 $ par campagne paient son entretien, ou pour ce qu'une règle ne sait pas faire.
 
 ## Combien d'appels valent vraiment la peine ?
 
@@ -168,7 +170,7 @@ La conclusion est importante pour la suite : **le prochain gain viendra de meill
 Un notebook sert à explorer. Pour réentraîner le modèle chaque mois sans l'ouvrir, il faut du vrai code :
 
 - un paquet Python (`src/telco_churn/`) géré avec **uv**, et une commande `uv run telco-train` qui entraîne le modèle, l'évalue et écrit le modèle (`model.joblib`) et ses métriques (`metrics.json`) ;
-- **21 tests pytest**, dont des tests d'invariance : changer l'identifiant d'un client ne doit pas changer sa prédiction, et une catégorie jamais vue ne doit pas faire planter le modèle ;
+- **37 tests pytest**, dont des tests d'invariance : changer l'identifiant d'un client ne doit pas changer sa prédiction, et une catégorie jamais vue ne doit pas faire planter le modèle ;
 - une **API FastAPI** avec deux routes : `/score` pour un client (quand l'agent ouvre sa fiche) et `/liste?k=200` pour la liste mensuelle.
 
 L'API valide les entrées avec Pydantic avant qu'elles n'atteignent le modèle :
@@ -185,8 +187,8 @@ Une ancienneté négative ou un contrat « Five year » reçoivent une erreur 42
 
 Le reste de la chaîne tourne dans un homelab Kubernetes :
 
-- **GitLab CI** : formatage et lint (ruff), tests, entraînement, puis construction de l'image avec Kaniko et publication sur Docker Hub ;
-- **semantic-release** : le numéro de version découle des messages de commit (`fix:` donne un patch, `feat:` une version mineure) ;
+- **GitLab CI** : formatage et lint (ruff), tests, entraînement, puis une **barrière qualité** : si le modèle ne bat pas la meilleure règle sans ML (lift ≥ 1,0 sur le test et victoire sur au moins 60 % des 30 découpages), le pipeline s'arrête. Seulement ensuite viennent la version et l'image, construite avec Kaniko et publiée sur Docker Hub ;
+- **semantic-release** : le numéro de version découle des messages de commit (`fix:` donne un patch, `feat:` une version mineure), et il n'est créé qu'**après** la barrière : un modèle refusé ne reçoit jamais de version ;
 - **Kubernetes** : un Deployment avec sondes de santé et limites de ressources, exposé par un Service ;
 - **OpenTelemetry** : chaque appel à `/score` produit une trace visible dans Grafana.
 
@@ -204,9 +206,8 @@ Cette partie n'apparaît jamais dans les tutoriels, et c'est pourtant là que j'
 
 Le projet fonctionne de bout en bout, mais il reste des étapes pour qu'il soit vraiment exploitable :
 
-- une **barrière de qualité** dans la CI, mesurée contre la référence par ancienneté et non plus contre le hasard : si le modèle ne la bat pas, rien n'est construit ni déployé ;
 - une **référence validée avec l'équipe** : lui demander comment elle choisit ses appels aujourd'hui ;
-- un **déploiement automatique** par la CI, avec un compte Kubernetes limité à ce seul Deployment, et une version créée **uniquement à la fin**, quand tout a réussi ;
+- un **déploiement GitOps** avec ArgoCD, et un registre de modèles (MLflow) pour comparer chaque candidat au modèle en production avant de le promouvoir ;
 - des **métriques applicatives** dans Prometheus et un **test de charge** ;
 - une **surveillance de la dérive** des données d'entrée.
 

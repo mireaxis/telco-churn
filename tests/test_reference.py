@@ -3,7 +3,7 @@ import pandas as pd
 import pytest
 
 from telco_churn.data import split_data
-from telco_churn.evaluation import vp_attendu
+from telco_churn.evaluation import evaluation_repetee, lifts_bootstrap, vp_attendu
 from telco_churn.reference import REGLES
 
 
@@ -52,3 +52,30 @@ def test_regles_seed_42(df):
         assert vp_attendu(y, regle(X_test), 200) == pytest.approx(
             attendus[nom], abs=0.1
         )
+
+
+def test_bootstrap_intervalle_ordonne():
+    rng = np.random.default_rng(1)
+    y = rng.integers(0, 2, 300)
+    proba = rng.random(300)
+    ic = lifts_bootstrap(
+        y, proba, {"a": rng.random(300), "b": rng.random(300)}, k=50, n=50
+    )
+    assert set(ic) == {"a", "b"}
+    for bas, haut in ic.values():
+        assert bas <= haut
+
+
+def test_bootstrap_apparie():
+    # Règle identique au modèle : sur les mêmes clients, le lift vaut 1 à chaque tirage
+    rng = np.random.default_rng(2)
+    y = rng.integers(0, 2, 300)
+    proba = rng.random(300)
+    ic = lifts_bootstrap(y, proba, {"copie": proba}, k=50, n=50)
+    assert ic["copie"] == pytest.approx([1.0, 1.0])
+
+
+def test_evaluation_repetee_forme(df):
+    resultats = evaluation_repetee(df, n=3)
+    assert len(resultats) == 3
+    assert list(resultats.columns) == ["modele", *REGLES]
