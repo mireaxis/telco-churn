@@ -1,0 +1,30 @@
+# Une NetworkPolicy standard ne sait pas désigner la Gateway Cilium : son trafic
+# porte l'identité réservée « ingress ». D'où une CiliumNetworkPolicy.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata:
+  name: telco-churn-entrees
+spec:
+  endpointSelector:
+    matchLabels:
+      app: telco-churn
+  ingress:
+    # Gateway API (utilisateurs) et kubelet (sondes)
+    - fromEntities:
+        - ingress
+        - host
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+    # Prometheus (/metrics) et runner GitLab (/version avant promotion)
+    - fromEndpoints:
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: monitoring
+        - matchLabels:
+            k8s:io.kubernetes.pod.namespace: gitlab-runner
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP

@@ -1,7 +1,7 @@
 [project]
 name = "telco-churn"
 version = "1.1.0"
-description = "Add your description here"
+description = "Quels 200 clients appeler ce mois-ci ?"
 readme = "README.md"
 authors = [
     { name = "Mirecloud", email = "info@mirecloud.com" }
@@ -9,20 +9,18 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.168.4",
-    "httpx2>=2.18.2",
     "joblib>=1.6.0",
-    "matplotlib>=3.11.2",
     "opentelemetry-api>=1.46.2",
     "opentelemetry-exporter-otlp-proto-http>=1.46.2",
     "opentelemetry-instrumentation-fastapi>=0.67b2",
     "opentelemetry-sdk>=1.46.2",
     "pandas>=3.1.2",
+    "prometheus-client>=0.21",
     "scikit-learn>=1.10.0",
     "uvicorn[standard]>=0.58.0",
 ]
 
 [project.scripts]
-telco-churn = "telco_churn:main"
 telco-train = "telco_churn.train:main"
 telco-gate = "telco_churn.gate:main"
 
@@ -33,9 +31,16 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "httpx>=0.29.0",
+    "httpx2>=2.18.2",
     "ipykernel>=7.4.0",
+    # Notebooks seulement : absents de l'image servie
+    "matplotlib>=3.11.2",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+]
+# Client MLflow léger, utilisé par la CI seulement : absent de l'image servie.
+registre = [
+    "mlflow-skinny==3.7.0",
 ]
 
 [tool.semantic_release]

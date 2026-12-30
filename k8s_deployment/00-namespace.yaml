@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: telco-churn
+  labels:
+    # Refuse tout pod root, privilégié ou avec des capacités Linux en trop
+    pod-security.kubernetes.io/enforce: restricted

@@ -10,3 +10,7 @@ taux_victoire_min = 0.6
 
 # Garde-fou sur le classement global.
 roc_auc_min = 0.80
+
+# Partants que le candidat peut perdre face au modèle en production,
+# sur le même jeu de test, avant d'être refusé (bruit d'un réentraînement).
+perte_max_vs_production = 2

@@ -1,3 +1,14 @@
-!data/raw/SOURCE.md
 .venv/
 __pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Produits par la CI ou par l'entraînement : le registre MLflow les conserve
+artifacts/
+production/
+rapport-tests.xml
+VERSION.txt
+TAG.txt
+IMAGE_TAG.txt
+MODEL_VERSION.txt
+release-source.tar

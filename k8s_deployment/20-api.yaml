@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telco-churn
+  labels:
+    app: telco-churn
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      app: telco-churn
+  strategy:
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: telco-churn
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: telco-churn
+      containers:
+        - name: api
+          # Le tag vient de kustomization.yaml (images.newTag)
+          image: docker.io/mirecloud/telco-churn
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          env:
+            # Clé changée dans Vault : « kubectl rollout restart » pour la recharger
+            - name: API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: telco-churn-api
+                  key: API_KEY
+            - name: API_KEY_REQUISE
+              value: "true"
+            - name: OTEL_SERVICE_NAME
+              value: telco-churn
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://opentelemetry-stack-daemon-collector.monitoring.svc.cluster.local:4318
+            - name: OTEL_PYTHON_FASTAPI_EXCLUDED_URLS
+              value: "/health/.*,/metrics,/version"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          # Importer scikit-learn prend plusieurs secondes sur un mini PC
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: http
+            periodSeconds: 20
+            timeoutSeconds: 3
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: telco-churn
+  labels:
+    app: telco-churn
+spec:
+  # Plus de LoadBalancer : l'accès extérieur passe par la Gateway (40-gateway.yaml)
+  type: ClusterIP
+  selector:
+    app: telco-churn
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: telco-churn
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: telco-churn

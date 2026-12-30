@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -11,6 +12,7 @@ import sklearn
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 from telco_churn.data import load_data, split_data
+from telco_churn.derive import profil_reference
 from telco_churn.evaluation import (
     evaluation_repetee,
     lifts_bootstrap,
@@ -24,8 +26,29 @@ DONNEES = Path("data/raw/Telco-Customer-Churn.csv")
 
 
 def empreinte(chemin: Path) -> str:
-    """SHA256 du fichier de données : relie le modèle aux données exactes."""
+    """SHA256 d'un fichier : relie le modèle aux données et au binaire exacts."""
     return hashlib.sha256(chemin.read_bytes()).hexdigest()
+
+
+def ecrire_json(chemin: Path, contenu: dict) -> None:
+    texte = json.dumps(contenu, indent=4, allow_nan=False, ensure_ascii=False)
+    chemin.write_text(texte + "\n", encoding="utf-8")
+
+
+def ecrire_modele(modele, X: pd.DataFrame, donnees: Path, sortie: Path) -> dict:
+    """model.joblib + meta.json : l'API refuse un modèle qui ne correspond pas à sa fiche."""
+    sortie.mkdir(parents=True, exist_ok=True)
+    joblib.dump(modele, sortie / "model.joblib")
+    meta = {
+        "modele_sha256": empreinte(sortie / "model.joblib"),
+        "donnees_sha256": empreinte(donnees),
+        "commit": os.getenv("CI_COMMIT_SHA", "local"),
+        "scikit_learn": sklearn.__version__,
+        # Profil des données d'entraînement : la référence pour mesurer la dérive
+        "profil": profil_reference(X),
+    }
+    ecrire_json(sortie / "meta.json", meta)
+    return meta
 
 
 def entrainer(
@@ -79,10 +102,8 @@ def entrainer(
     metriques["donnees_sha256"] = empreinte(donnees)
     metriques["sklearn"] = sklearn.__version__
 
-    sortie.mkdir(parents=True, exist_ok=True)
-    joblib.dump(modele, sortie / "model.joblib")
-    with (sortie / "metrics.json").open("w", encoding="utf-8") as fichier:
-        json.dump(metriques, fichier, indent=4, allow_nan=False)
+    ecrire_modele(modele, X_final, donnees, sortie)
+    ecrire_json(sortie / "metrics.json", metriques)
 
     return metriques
 
@@ -101,8 +122,8 @@ def main() -> None:
 
     metriques = entrainer(args.donnees, args.output, k=args.k, seed=args.seed)
 
-    print(json.dumps(metriques, indent=4))
-    print(f"Modèle et métriques écrits dans {args.output}/")
+    print(json.dumps(metriques, indent=4, ensure_ascii=False))
+    print(f"model.joblib, meta.json et metrics.json écrits dans {args.output}/")
 
 
 if __name__ == "__main__":

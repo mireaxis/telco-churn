@@ -1,0 +1,59 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: telco-churn
+  labels:
+    release: prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      app: telco-churn
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 30s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: telco-churn
+  labels:
+    release: prometheus-stack
+spec:
+  groups:
+    - name: telco-churn
+      rules:
+        - alert: ChurnApiIndisponible
+          expr: absent(up{namespace="telco-churn", job="telco-churn"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Aucun pod telco-churn ne répond à Prometheus depuis 5 min"
+        - alert: ChurnApiErreurs
+          expr: |
+            sum(rate(churn_http_duree_seconds_count{namespace="telco-churn", code=~"5.."}[5m]))
+              / sum(rate(churn_http_duree_seconds_count{namespace="telco-churn"}[5m])) > 0.05
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Plus de 5 % des requêtes churn échouent"
+        - alert: ChurnApiLente
+          expr: |
+            histogram_quantile(0.95, sum by (le) (
+              rate(churn_http_duree_seconds_bucket{namespace="telco-churn", route="/score"}[5m])
+            )) > 0.3
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "p95 de /score au-dessus de 300 ms"
+        - alert: ChurnDerive
+          expr: max by (variable) (churn_psi{namespace="telco-churn"}) > 0.25
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Dérive forte sur {{ $labels.variable }} (PSI {{ printf \"%.2f\" $value }})"
+            description: "Vérifier la source des données, puis réentraîner si le changement est réel."
