@@ -2,6 +2,33 @@
 
 <!-- version list -->
 
+## v1.1.0 (2026-12-30)
+
+### Continuous Integration
+
+- Add Kubernetes deployment and service configuration for telco-churn
+  ([`e462a3d`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/e462a3d303db7b2ef4a4c1bf6b89bda748acf77b))
+
+- Add short SHA destination for Docker image in build stage
+  ([`b3a24a2`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/b3a24a2d882938b8086b7a57d4c81d3e6aeff543))
+
+### Documentation
+
+- Add comprehensive article on customer retention and churn prediction
+  ([`9ff6ed1`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/9ff6ed1f27c16566aa5678783e52b9bc1f518a11))
+
+### Features
+
+- Add promote stage for GitOps deployment with dynamic tagging
+  ([`bef3a98`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/bef3a98fbd931edf9f73831c6f0199da48b45b8d))
+
+- Add quality gate for model evaluation
+  ([`609b285`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/609b2851aa48f93a55709e77c282435e4c17f765))
+
+- Enhance evaluation metrics and add new business rules for customer churn prediction
+  ([`c7b5b3f`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/c7b5b3fe7fbac388fc24bd16e74ef3d7d6e42b90))
+
+
 ## v1.0.3 (2026-12-24)
 
 ### Bug Fixes
