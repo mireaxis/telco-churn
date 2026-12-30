@@ -7,6 +7,7 @@ stages:
   - gate
   - release
   - build
+  - deploy
   
 
 variables:
@@ -198,3 +199,48 @@ build_image:
         --destination "${IMAGE_NAME}:${TAG}" \
         --destination "${IMAGE_NAME}:${VERSION}" \
         --destination "${IMAGE_NAME}:${CI_COMMIT_SHORT_SHA}"
+
+    # Le tag exact pour le job promote
+    - echo "$TAG" > TAG.txt
+
+  artifacts:
+    expire_in: 1 day
+    paths:
+      - TAG.txt
+
+
+# --- 7. PROMOTION GITOPS : écrire le nouveau tag, ArgoCD déploie ---
+promote:
+  stage: deploy
+  image: alpine:3.20
+
+  resource_group: promote
+
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+  needs:
+    - job: build_image
+      artifacts: true
+
+  before_script:
+    - apk add --no-cache git ca-certificates
+    - test -s "$CI_SERVER_TLS_CA_FILE"
+    - cp "$CI_SERVER_TLS_CA_FILE" /usr/local/share/ca-certificates/mirecloud-ca.crt
+    - update-ca-certificates
+    - git config user.name "gitlab-ci"
+    - git config user.email "ci@mirecloud.com"
+
+  script:
+    - test -n "$GITLAB_TOKEN"
+    - TAG=$(cat TAG.txt)
+    - test -n "$TAG"
+    # semantic-release a déjà poussé son commit de version : repartir du dernier main
+    - git fetch origin main
+    - git checkout -B main origin/main
+    - 'sed -i "s#image: .*telco-churn:.*#image: ${IMAGE_NAME}:${TAG}#" k8s_deployment/deployment.yaml'
+    - grep -n "image:" k8s_deployment/deployment.yaml
+    - if git diff --quiet; then echo "Tag déjà en place"; exit 0; fi
+    # [skip ci] : ce commit ne relance pas le pipeline
+    - 'git commit -am "chore(deploy): telco-churn ${TAG} [skip ci]"'
+    - git push "https://oauth2:${GITLAB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" HEAD:main
