@@ -24,6 +24,7 @@ dependencies = [
 [project.scripts]
 telco-churn = "telco_churn:main"
 telco-train = "telco_churn.train:main"
+telco-gate = "telco_churn.gate:main"
 
 [build-system]
 requires = ["uv_build>=0.13.3,<0.14.0"]

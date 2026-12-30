@@ -1,0 +1,12 @@
+# Barrière qualité : le modèle n'est versionné ni construit que s'il passe tout.
+# Changer un seuil = une demande de fusion relue, jamais dans le pipeline.
+
+# Lift du modèle contre la meilleure règle sans ML, sur le test.
+# 1.0 = au moins aussi bon qu'un ORDER BY. En dessous, on garde la règle.
+lift_min_meilleure_regle = 1.0
+
+# Part des 30 découpages où le modèle bat la meilleure règle.
+taux_victoire_min = 0.6
+
+# Garde-fou sur le classement global.
+roc_auc_min = 0.80
