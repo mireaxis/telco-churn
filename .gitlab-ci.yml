@@ -154,18 +154,22 @@ construire_image:
     - test -n "$DOCKERHUB_USER" || { echo "Variable CI DOCKERHUB_USER manquante"; exit 1; }
     - test -n "$DOCKERHUB_TOKEN" || { echo "Variable CI DOCKERHUB_TOKEN manquante"; exit 1; }
     - TAG=$(cat IMAGE_TAG.txt)
-    - mkdir -p /tmp/source /kaniko/.docker
-    - tar -xf release-source.tar -C /tmp/source
+    # Contexte dans $CI_PROJECT_DIR (volume monté) : entre deux étapes d'un
+    # Dockerfile multi-stage, Kaniko efface le système de fichiers, /tmp compris.
+    - CONTEXTE="$CI_PROJECT_DIR/contexte-image"
+    - mkdir -p "$CONTEXTE" /kaniko/.docker
+    - tar -xf release-source.tar -C "$CONTEXTE"
     # Le modèle validé par la barrière, pas un réentraînement
-    - cp -r artifacts /tmp/source/artifacts
+    - cp -r artifacts "$CONTEXTE/artifacts"
+    - ls "$CONTEXTE/artifacts"
     - |
       AUTH=$(printf "%s:%s" "$DOCKERHUB_USER" "$DOCKERHUB_TOKEN" | base64 | tr -d '\n')
       printf '{"auths":{"%s":{"auth":"%s"}}}' "$DOCKERHUB_REGISTRY" "$AUTH" \
         > /kaniko/.docker/config.json
     - |
       /kaniko/executor \
-        --context /tmp/source \
-        --dockerfile /tmp/source/Dockerfile \
+        --context "$CONTEXTE" \
+        --dockerfile "$CONTEXTE/Dockerfile" \
         --destination "${IMAGE_NAME}:${TAG}"
 
 # --- 6. DÉPLOYER : un commit dans ce dépôt, ArgoCD fait le reste ---
