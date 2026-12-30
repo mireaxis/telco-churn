@@ -11,4 +11,4 @@ resources:
 images:
   - name: docker.io/mirecloud/telco-churn
     # Réécrit par le job « deployer » de la CI. Retour arrière : git revert.
-    newTag: "1.1.0-a43c178f"
+    newTag: "1.2.0-11b2ec69"
