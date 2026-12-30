@@ -1,6 +1,6 @@
 [project]
 name = "telco-churn"
-version = "1.1.0"
+version = "1.2.0"
 description = "Quels 200 clients appeler ce mois-ci ?"
 readme = "README.md"
 authors = [

@@ -2,6 +2,22 @@
 
 <!-- version list -->
 
+## v1.2.0 (2026-12-30)
+
+### Chores
+
+- Remove unused artifacts and deployment configurations
+  ([`7f73bed`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/7f73bed97c429d4af5ffa6d14e2410edd9d5ca4e))
+
+- **deploy**: Telco-churn 1.1.0-a43c178f [skip ci]
+  ([`323cd23`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/323cd23134cd4a412af725dd51f90a1367215ad5))
+
+### Features
+
+- Add Kubernetes deployment and monitoring for telco-churn service
+  ([`ab4ac6a`](https://gitlab.mirecloud.com/root/telco-churn/-/commit/ab4ac6a3d7a80e84cf70bcce6a43e005787ac660))
+
+
 ## v1.1.0 (2026-12-30)
 
 ### Continuous Integration
